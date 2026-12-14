@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบการเรียนรู้เชิงลึก RMC+ สำหรับเจ้าหน้าที่ผู้ปฏิบัติงาน | โรงพยาบาลพยุหะคีรี</title>
+    <link href="./tailwind.css" rel="stylesheet">
+    <link href="./fonts.css" rel="stylesheet">
+    <link href="./styles.css" rel="stylesheet">
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-gradient-to-r from-blue-950 via-blue-900 to-teal-800 text-white shadow-lg no-print sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white text-blue-950 font-extrabold text-2xl px-3 py-1 rounded-lg shadow-md tracking-tight">
+                    RMC<span class="text-teal-600">+</span>
+                </div>
+                <div>
+                    <h1 class="text-base md:text-lg font-bold leading-tight">หลักสูตรการเรียนรู้เชิงลึก ระบบบริหารจัดการเครื่องมือแพทย์ (RMC+) สำหรับเจ้าหน้าที่ผู้ปฏิบัติงาน</h1>
+                    <p class="text-xs text-blue-200">กลุ่มงานบริหารทั่วไป โรงพยาบาลพยุหะคีรี</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button onclick="openRegistryModal()" class="text-xs bg-teal-600 hover:bg-teal-500 text-white font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1.5 border border-teal-400/40">
+                    <span>🔍</span> ตรวจสอบทะเบียนเกียรติบัตร
+                </button>
+                <div class="h-6 w-px bg-white/20 hidden sm:block"></div>
+                <div class="text-right">
+                    <div class="text-[11px] text-blue-200">ความคืบหน้าการเรียน</div>
+                    <div class="font-bold text-xs md:text-sm" id="progress-text">ผ่านแล้ว 0 / 5 บทเรียน</div>
+                </div>
+                <div class="w-28 bg-blue-950/80 rounded-full h-2.5 overflow-hidden border border-blue-400/30">
+                    <div id="progress-bar" class="bg-gradient-to-r from-teal-400 to-emerald-400 h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <button onclick="resetProgress()" class="text-xs bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg transition border border-white/10" title="รีเซ็ตความคืบหน้า">
+                    รีเซ็ต
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto w-full px-4 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 no-print">
+
+        <!-- Sidebar: Module Navigation -->
+        <aside class="lg:col-span-4 space-y-4">
+            <!-- Learner Profile Card -->
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="text-xs font-bold text-slate-700">ข้อมูลเจ้าหน้าที่ผู้เข้าอบรม</label>
+                    <button onclick="logoutLearner()" class="text-[11px] text-rose-600 hover:text-rose-800 font-bold underline">ออกจากระบบ</button>
+                </div>
+                <div class="space-y-2">
+                    <input type="text" id="learner-name" placeholder="ชื่อ-นามสกุล (เช่น นางสาวสมใจ รักดี)" 
+                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        onchange="saveLearnerProfile()">
+                    <input type="text" id="learner-dept" placeholder="หน่วยงาน/หอผู้ป่วย/คลินิก (เช่น IPD ชาย / ER / OPD)" 
+                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        onchange="saveLearnerProfile()">
+                    <div id="learner-id-badge" class="text-[11px] text-slate-500 font-mono pt-0.5 hidden"></div>
+                </div>
+            </div>
+
+            <!-- Curriculum List -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+                    <span class="font-bold text-sm">เนื้อหาสำหรับเจ้าหน้าที่ (5 บทเรียนเจาะลึก)</span>
+                    <span class="text-[11px] bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded font-semibold">คลังข้อสอบ 110 ข้อ</span>
+                </div>
+                <div id="module-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">
+                    <!-- Rendered by JS -->
+                </div>
+            </div>
+
+            <!-- Mastery Rules Notice -->
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-950 space-y-1.5 shadow-sm">
+                <div class="font-bold text-amber-900 flex items-center gap-1.5 text-sm">
+                    <span>🎯</span> โครงสร้างการเรียนรู้และระบบสุ่มข้อสอบ
+                </div>
+                <p>• <strong>เนื้อหาเจาะลึก 5 บท:</strong> ครอบคลุมทุกขั้นตอนการทำงานของเจ้าหน้าที่หน้างานจริง</p>
+                <p>• <strong>คำถามประจำบท 3 ข้อ:</strong> ต้องตอบถูกให้ครบทุกข้อ</p>
+                <p>• <strong>คลังข้อสอบท้ายการเรียน (15 ข้อ):</strong>  (เกณฑ์ผ่าน 12/15 คะแนน)</p>
+            </div>
+        </aside>
+
+        <!-- Content / Quiz Workspace -->
+        <section class="lg:col-span-8">
+            <div id="workspace" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 min-h-[660px] flex flex-col justify-between">
+                <!-- Dynamic Content Rendered Here -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-3.5 px-4 text-center text-xs text-slate-500 no-print">
+        ระบบการเรียนรู้มาตรฐานการใช้งาน RMC+ สำหรับเจ้าหน้าที่ปฏิบัติงาน • กลุ่มงานบริหารทั่วไป โรงพยาบาลพยุหะคีรี
+    </footer>
+
+    <!-- Auth / Registration Gate Modal -->
+    <div id="auth-gate-modal" class="fixed inset-0 bg-slate-900/85 backdrop-blur-sm hidden items-center justify-center p-4 z-50 overflow-y-auto no-print">
+        <div class="bg-white max-w-md w-full rounded-2xl shadow-2xl overflow-hidden border border-slate-200 my-auto">
+            <div class="bg-gradient-to-r from-blue-950 to-teal-800 text-white px-6 py-5 text-center">
+                <div class="inline-block bg-white text-blue-950 font-extrabold text-xl px-3 py-1 rounded-lg shadow mb-2">
+                    RMC<span class="text-teal-600">+</span>
+                </div>
+                <h2 class="text-lg font-bold">ลงทะเบียน / เข้าสู่ระบบการอบรม</h2>
+                <p class="text-xs text-blue-200 mt-0.5">โรงพยาบาลพยุหะคีรี • บันทึกข้อมูลและผลการเรียนบน Firebase</p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50 text-sm font-bold">
+                <button id="tab-register-btn" onclick="switchAuthTab('register')" class="py-3 text-blue-950 border-b-2 border-blue-900 bg-white">
+                    ลงทะเบียนใหม่
+                </button>
+                <button id="tab-login-btn" onclick="switchAuthTab('login')" class="py-3 text-slate-500 hover:text-slate-700">
+                    เข้าสู่ระบบ (เคยลงทะเบียนแล้ว)
+                </button>
+            </div>
+
+            <!-- Register Form -->
+            <form id="auth-register-form" onsubmit="handleRegister(event)" class="p-6 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">ชื่อ-นามสกุล <span class="text-rose-600">*</span></label>
+                    <input type="text" id="reg-name" required placeholder="เช่น นางสาวสมใจ รักดี"
+                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">กลุ่มงาน / หน่วยงาน <span class="text-rose-600">*</span></label>
+                    <input type="text" id="reg-dept" required placeholder="เช่น กลุ่มงานการพยาบาล / ER / IPD"
+                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">เลขบัตรประจำตัวประชาชน (13 หลัก) <span class="text-rose-600">*</span></label>
+                    <input type="text" id="reg-cid" required maxlength="13" inputmode="numeric" placeholder="กรอกตัวเลข 13 หลัก (ไม่ต้องมีขีด)"
+                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">เบอร์โทรศัพท์ <span class="text-rose-600">*</span></label>
+                    <input type="tel" id="reg-phone" required maxlength="10" inputmode="numeric" placeholder="เช่น 0812345678 (ใช้เป็นรหัสผ่าน)"
+                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <button type="submit" id="reg-submit-btn" class="w-full bg-blue-900 hover:bg-blue-950 text-white font-bold py-2.5 rounded-xl shadow transition text-sm">
+                    ตรวจสอบข้อมูลและเข้าสู่บทเรียน
+                </button>
+            </form>
+
+            <!-- Login Form -->
+            <form id="auth-login-form" onsubmit="handleLogin(event)" class="p-6 space-y-3.5 hidden">
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-900">
+                    กรอก<strong>เลขบัตรประชาชน</strong>เป็นชื่อผู้ใช้ และ<strong>เบอร์โทรศัพท์</strong>ที่ลงทะเบียนไว้เป็นรหัสผ่าน
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">เลขบัตรประจำตัวประชาชน (ชื่อผู้ใช้) <span class="text-rose-600">*</span></label>
+                    <input type="text" id="login-cid" required maxlength="13" inputmode="numeric" placeholder="เลขบัตรประชาชน 13 หลัก"
+                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">เบอร์โทรศัพท์ (รหัสผ่าน) <span class="text-rose-600">*</span></label>
+                    <input type="password" id="login-phone" required maxlength="10" inputmode="numeric" placeholder="เบอร์โทรศัพท์ 10 หลัก"
+                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 font-mono focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <button type="submit" id="login-submit-btn" class="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold py-2.5 rounded-xl shadow transition text-sm">
+                    เข้าสู่ระบบและโหลดความคืบหน้า
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0 no-print"></div>
+
+    <!-- Certificate Modal -->
+    <div id="certificate-modal" class="fixed inset-0 bg-slate-900/75 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+        <div id="certificate-card" class="bg-gradient-to-br from-white via-slate-50 to-blue-50/60 max-w-4xl w-full rounded-2xl shadow-2xl overflow-hidden border-8 border-double border-blue-950 p-8 md:p-12 text-center relative my-auto">
+            <!-- Certificate Background Graphics -->
+            <div class="absolute inset-0 pointer-events-none overflow-hidden">
+                <!-- Subtle Inner Frame -->
+                <div class="absolute inset-3 border border-blue-900/15 rounded-lg"></div>
+                <!-- Corner Ornaments -->
+                <svg class="absolute top-3 left-3 w-20 h-20 text-blue-950/15" viewBox="0 0 100 100" fill="none">
+                    <path d="M0 0 L60 0 L60 8 L8 8 L8 60 L0 60 Z" fill="currentColor"/>
+                    <path d="M16 16 L45 16 L45 20 L20 20 L20 45 L16 45 Z" fill="#0f766e" fill-opacity="0.45"/>
+                </svg>
+                <svg class="absolute top-3 right-3 w-20 h-20 text-blue-950/15 rotate-90" viewBox="0 0 100 100" fill="none">
+                    <path d="M0 0 L60 0 L60 8 L8 8 L8 60 L0 60 Z" fill="currentColor"/>
+                    <path d="M16 16 L45 16 L45 20 L20 20 L20 45 L16 45 Z" fill="#0f766e" fill-opacity="0.45"/>
+                </svg>
+                <svg class="absolute bottom-3 left-3 w-20 h-20 text-blue-950/15 -rotate-90" viewBox="0 0 100 100" fill="none">
+                    <path d="M0 0 L60 0 L60 8 L8 8 L8 60 L0 60 Z" fill="currentColor"/>
+                    <path d="M16 16 L45 16 L45 20 L20 20 L20 45 L16 45 Z" fill="#0f766e" fill-opacity="0.45"/>
+                </svg>
+                <svg class="absolute bottom-3 right-3 w-20 h-20 text-blue-950/15 rotate-180" viewBox="0 0 100 100" fill="none">
+                    <path d="M0 0 L60 0 L60 8 L8 8 L8 60 L0 60 Z" fill="currentColor"/>
+                    <path d="M16 16 L45 16 L45 20 L20 20 L20 45 L16 45 Z" fill="#0f766e" fill-opacity="0.45"/>
+                </svg>
+                <!-- Center Watermark Emblem (Ministry of Public Health) -->
+                <img src="./moph_emblem.svg"
+                     alt=""
+                     class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] object-contain opacity-[0.04] select-none">
+            </div>
+
+            <div class="relative z-10 grid grid-cols-3 items-center gap-4 mb-8">
+                <div class="justify-self-start bg-blue-950 text-white font-extrabold text-2xl px-4 py-1.5 rounded-lg shadow-sm">RMC<span class="text-teal-400">+</span></div>
+                <h2 class="text-center text-3xl md:text-4xl font-extrabold text-blue-950 tracking-wide whitespace-nowrap">โรงพยาบาลพยุหะคีรี</h2>
+                <div class="justify-self-end text-right">
+                    <div class="text-sm text-slate-600 font-mono font-bold">เลขที่รับรอง: <span id="cert-id" class="text-blue-950">PYH-RMC-2569-0001</span></div>
+                </div>
+            </div>
+            <p class="relative z-10 text-slate-600 text-lg md:text-xl mb-3">ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า</p>
+            <div id="cert-name" class="relative z-10 text-4xl md:text-5xl font-extrabold text-blue-900 inline-block px-10 py-2 mb-2">
+                เจ้าหน้าที่โรงพยาบาลพยุหะคีรี
+            </div>
+            <div id="cert-dept-display" class="relative z-10 text-lg md:text-xl font-semibold text-slate-600 mb-6">
+                สังกัด โรงพยาบาลพยุหะคีรี
+            </div>
+            <p class="relative z-10 text-slate-700 max-w-3xl mx-auto leading-loose text-lg md:text-xl mb-6">
+                ได้ผ่านการเรียนรู้เชิงปฏิบัติการครบทั้ง 5 บทเรียน<br>
+                 และสอบผ่านเกณฑ์ประเมินความรู้ความเข้าใจตามมาตรฐาน <br>
+                <strong class="text-blue-950">การใช้งานระบบบริหารจัดการเครื่องมือแพทย์ (RMC+) สำหรับเจ้าหน้าที่ผู้ปฏิบัติงาน</strong><br>
+                ประจำปีงบประมาณ 2569 ด้วยคะแนนสอบ <span id="cert-score" class="font-extrabold text-teal-700">15/15</span> คะแนน
+                <br>ให้ไว้ ณ วันที่  <span id="cert-date" class="font-semibold"></span>
+            </p>
+            <div class="relative z-10 grid grid-cols-2 gap-8 items-start mt-4 pt-4 text-slate-600">
+                <div class="text-center font-bold text-blue-950 text-lg pt-16 leading-relaxed">
+                    แพทย์หญิงศิริพรรณ ชมภูพู่<br>ผู้อำนวยการโรงพยาบาลพยุหะคีรี
+                </div>
+                <div class="text-center font-bold text-blue-950 text-lg pt-16 leading-relaxed">
+                    นายคมสัน ศรีสิงห์<br>นักเทคนิคการแพทย์ปฏิบัติการ รักษาการในตำแหน่ง<br>หัวหน้ากลุ่มงานบริหารทั่วไป
+                </div>
+            </div>
+            <div class="mt-8 flex flex-wrap justify-center gap-3 no-print">
+                <button onclick="window.print()" class="bg-blue-900 hover:bg-blue-950 text-white px-5 py-2.5 rounded-lg font-bold text-sm shadow">
+                    🖨️ พิมพ์ / บันทึก PDF เกียรติบัตร
+                </button>
+                <button onclick="closeCert(); openRegistryModal();" class="bg-teal-700 hover:bg-teal-800 text-white px-5 py-2.5 rounded-lg font-bold text-sm shadow">
+                    🔍 ดูในฐานข้อมูลทะเบียนเกียรติบัตร
+                </button>
+                <button onclick="closeCert()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-5 py-2.5 rounded-lg font-bold text-sm">
+                    ปิดหน้าต่าง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Certificate Verification & Database Modal -->
+    <div id="registry-modal" class="fixed inset-0 bg-slate-900/75 hidden items-center justify-center p-4 z-50 overflow-y-auto no-print">
+        <div class="bg-white max-w-4xl w-full rounded-2xl shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
+            <div class="bg-blue-950 text-white px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-lg flex items-center gap-2 flex-wrap">
+                        <span>🗄️</span> ฐานข้อมูลทะเบียนผู้ผ่านการอบรมและตรวจสอบเลขที่รับรอง RMC+
+                        <span id="firebase-status-badge"></span>
+                    </h3>
+                    <p class="text-xs text-blue-200">กลุ่มงานบริหารทั่วไป โรงพยาบาลพยุหะคีรี • ค้นหาด้วยเลขที่รับรอง ชื่อ-สกุล หรือหน่วยงาน</p>
+                </div>
+                <button onclick="closeRegistryModal()" class="text-white/80 hover:text-white text-2xl font-bold leading-none">&times;</button>
+            </div>
+
+            <div class="p-6 space-y-4 overflow-y-auto flex-1">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <input type="text" id="registry-search" oninput="renderRegistryTable()" 
+                            placeholder="พิมพ์เลขที่รับรอง (เช่น PYH-RMC-2569-...) หรือชื่อ-นามสกุล เพื่อตรวจสอบ..."
+                            class="w-full border border-slate-300 rounded-xl pl-4 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+                    </div>
+                    <button onclick="exportRegistryCSV()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm shrink-0 flex items-center justify-center gap-1.5">
+                        <span>📥</span> ส่งออกไฟล์ฐานข้อมูล (CSV / Excel)
+                    </button>
+                    <label class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-300 cursor-pointer shrink-0 flex items-center justify-center gap-1.5" title="นำเข้าข้อมูล JSON สำรอง">
+                        <span>📤</span> กู้คืน/นำเข้าข้อมูล
+                        <input type="file" accept=".json" onchange="importRegistryJSON(event)" class="hidden">
+                    </label>
+                </div>
+
+                <div id="verify-status-box" class="hidden p-4 rounded-xl border text-sm"></div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs md:text-sm">
+                        <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                            <tr>
+                                <th class="p-3">เลขที่รับรอง</th>
+                                <th class="p-3">ชื่อ-นามสกุล</th>
+                                <th class="p-3">หน่วยงาน/แผนก</th>
+                                <th class="p-3 text-center">คะแนนสอบ</th>
+                                <th class="p-3">วันที่ออกใบรับรอง</th>
+                                <th class="p-3 text-center">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registry-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-2">
+                    <div>* ฐานข้อมูลจัดเก็บแบบถาวรในเบราว์เซอร์ (Local Database) และสามารถกดส่งออกไฟล์ CSV เพื่อรวบรวมส่งงานพัฒนาบุคลากร/งานคุณภาพ (HA)</div>
+                    <button onclick="exportRegistryJSON()" class="text-blue-700 hover:underline font-semibold">สำรองฐานข้อมูล (.JSON)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="./firebase-config.js"></script>
+<script src="./data/module-quizzes.js"></script>
+<script src="./data/modules.js"></script>
+<script src="./data/final-exam.js"></script>
+<script src="./js/firebase-service.js"></script>
+<script src="./js/state.js"></script>
+<script src="./js/quiz.js"></script>
+<script src="./js/registry.js"></script>
+<script src="./js/ui.js"></script>
+</body>
+</html>

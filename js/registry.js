@@ -1,0 +1,172 @@
+function openCertFromRecord(record) {
+    if (!record) return;
+    document.getElementById("cert-id").textContent = record.certId;
+    document.getElementById("cert-name").textContent = record.name;
+    document.getElementById("cert-dept-display").textContent = `สังกัด ${record.dept} โรงพยาบาลพยุหะคีรี`;
+    document.getElementById("cert-score").textContent = `${record.score} / ${record.total}`;
+    document.getElementById("cert-date").textContent = record.thaiDate;
+    const certHashEl = document.getElementById("cert-hash");
+    if (certHashEl) certHashEl.textContent = record.verifyHash;
+
+    const modal = document.getElementById("certificate-modal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+}
+
+function closeCert() {
+    const modal = document.getElementById("certificate-modal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+}
+
+// Registry Modal & Database Verification Functions
+function openRegistryModal() {
+    document.getElementById("registry-search").value = "";
+    document.getElementById("verify-status-box").classList.add("hidden");
+    updateFirebaseStatusBadge();
+    renderRegistryTable();
+    const modal = document.getElementById("registry-modal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    syncCertificatesFromFirebase();
+}
+
+function closeRegistryModal() {
+    const modal = document.getElementById("registry-modal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+}
+
+function renderRegistryTable() {
+    const db = getCertDatabase();
+    const query = document.getElementById("registry-search").value.trim().toLowerCase();
+    const tbody = document.getElementById("registry-tbody");
+    const statusBox = document.getElementById("verify-status-box");
+
+    const filtered = db.filter(rec =>
+        rec.certId.toLowerCase().includes(query) ||
+        rec.name.toLowerCase().includes(query) ||
+        rec.dept.toLowerCase().includes(query) ||
+        rec.verifyHash.toLowerCase().includes(query)
+    );
+
+    if (query.length > 0) {
+        statusBox.classList.remove("hidden");
+        if (filtered.length > 0) {
+            statusBox.className = "p-3.5 rounded-xl border bg-emerald-50 border-emerald-300 text-emerald-950 text-xs md:text-sm font-medium";
+            statusBox.innerHTML = `✅ <strong>พบข้อมูลถูกต้องในฐานข้อมูล (${filtered.length} รายการ):</strong> เอกสารรับรองที่ค้นหามีตัวตนและผ่านการอบรมมาตรฐาน RMC+ โรงพยาบาลพยุหะคีรีจริง`;
+        } else {
+            statusBox.className = "p-3.5 rounded-xl border bg-red-50 border-red-300 text-red-950 text-xs md:text-sm font-medium";
+            statusBox.innerHTML = `❌ <strong>ไม่พบเลขที่รับรองหรือรายชื่อนี้ในฐานข้อมูล:</strong> กรุณาตรวจสอบตัวสะกดหรือรหัสเลขที่รับรองอีกครั้ง`;
+        }
+    } else {
+        statusBox.classList.add("hidden");
+    }
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="6" class="p-8 text-center text-slate-400 text-sm">
+                    ${db.length === 0 ? "ยังไม่มีข้อมูลผู้สอบผ่านในฐานข้อมูล (เมื่อสอบผ่านระบบจะบันทึกเลขที่รับรองให้อัตโนมัติ)" : "ไม่พบรายการที่ตรงกับคำค้นหา"}
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(rec => `
+        <tr class="hover:bg-slate-50">
+            <td class="p-3 font-mono font-bold text-blue-950 text-xs">
+                ${rec.certId}
+                <div class="text-[10px] text-slate-400 font-normal">${rec.verifyHash}</div>
+            </td>
+            <td class="p-3 font-bold text-slate-800">${rec.name}</td>
+            <td class="p-3 text-slate-600">${rec.dept}</td>
+            <td class="p-3 text-center">
+                <span class="bg-teal-100 text-teal-900 font-bold text-xs px-2.5 py-0.5 rounded-full">${rec.score}/${rec.total}</span>
+            </td>
+            <td class="p-3 text-xs text-slate-600">${rec.thaiDate}</td>
+            <td class="p-3 text-center">
+                <button onclick='viewCertById("${rec.certId}")' class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg shadow-sm">
+                    ดูเกียรติบัตร
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+function viewCertById(certId) {
+    const db = getCertDatabase();
+    const rec = db.find(r => r.certId === certId);
+    if (rec) {
+        closeRegistryModal();
+        openCertFromRecord(rec);
+    }
+}
+
+function exportRegistryCSV() {
+    const db = getCertDatabase();
+    if (db.length === 0) {
+        showToast("ยังไม่มีข้อมูลในฐานข้อมูลสำหรับส่งออกครับ", "info");
+        return;
+    }
+    const headers = ["เลขที่รับรอง", "รหัสตรวจสอบ (Verify Code)", "ชื่อ-นามสกุล", "หน่วยงาน/แผนก", "คะแนนที่ได้", "คะแนนเต็ม", "วันที่ออกใบรับรอง", "สถานะ"];
+    const rows = db.map(r => [
+        `"${r.certId}"`,
+        `"${r.verifyHash}"`,
+        `"${r.name.replace(/"/g, '""')}"`,
+        `"${r.dept.replace(/"/g, '""')}"`,
+        r.score,
+        r.total,
+        `"${r.thaiDate}"`,
+        `"ผ่านการประเมิน"`
+    ]);
+    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ทะเบียนเกียรติบัตร_RMC_Plus_รพ_พยุหะคีรี.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function exportRegistryJSON() {
+    const db = getCertDatabase();
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rmc_plus_cert_backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function importRegistryJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const imported = JSON.parse(e.target.result);
+            if (!Array.isArray(imported)) throw new Error("Invalid format");
+            const current = getCertDatabase();
+            const existingIds = new Set(current.map(c => c.certId));
+            let added = 0;
+            imported.forEach(item => {
+                if (item.certId && item.name && !existingIds.has(item.certId)) {
+                    current.push(item);
+                    added++;
+                }
+            });
+            saveCertDatabase(current);
+            renderRegistryTable();
+            showToast(`นำเข้าและรวมฐานข้อมูลเรียบร้อยแล้ว (เพิ่มใหม่ ${added} รายการ)`, "success");
+        } catch (err) {
+            showToast("ไฟล์ฐานข้อมูลไม่ถูกต้อง กรุณาเลือกไฟล์ .json ที่ส่งออกจากระบบนี้เท่านั้น", "error");
+        }
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+}
+
