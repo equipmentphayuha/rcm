@@ -202,10 +202,6 @@ function renderAll() {
     renderWorkspace();
 }
 
-
-    openAuthGate();
-}
-
 loadState();
 updateLearnerIdBadge();
 renderAll();

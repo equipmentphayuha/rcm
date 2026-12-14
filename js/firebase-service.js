@@ -245,3 +245,5 @@ function logoutLearner() {
     document.getElementById("learner-dept").value = "";
     updateLearnerIdBadge();
     renderAll();
+    openAuthGate();
+}
