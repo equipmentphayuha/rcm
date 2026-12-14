@@ -1,7 +1,6 @@
 let isRegistryAdmin = false;
-const ADMIN_PASSCODE = "PYH-ADMIN-2569";
 
-function toggleRegistryAdmin() {
+async function toggleRegistryAdmin() {
     if (isRegistryAdmin) {
         isRegistryAdmin = false;
         showToast("ออกจากโหมดแอดมินแล้ว (แสดงเฉพาะเกียรติบัตรของคุณ)", "info");
@@ -11,7 +10,33 @@ function toggleRegistryAdmin() {
     }
     const code = prompt("กรุณากรอกรหัสผ่านแอดมินเพื่อดูทะเบียนเกียรติบัตรทั้งหมด:");
     if (code === null) return;
-    if (code.trim() === ADMIN_PASSCODE) {
+
+    const enteredHash = await hashSensitive(code.trim());
+    let isValid = false;
+
+    try {
+        if (isFirebaseConnected && dbFirestore) {
+            const docRef = dbFirestore.collection("settings").doc("admin");
+            const doc = await docRef.get();
+            if (doc.exists && doc.data().passcodeHash) {
+                isValid = enteredHash === doc.data().passcodeHash;
+            } else {
+                const defaultHash = await hashSensitive("PYH-ADMIN-2569");
+                await docRef.set({
+                    passcodeHash: defaultHash,
+                    updatedAt: new Date().toISOString()
+                });
+                isValid = enteredHash === defaultHash;
+            }
+        } else {
+            isValid = enteredHash === (await hashSensitive("PYH-ADMIN-2569"));
+        }
+    } catch (err) {
+        console.warn("Admin verify error:", err);
+        isValid = enteredHash === (await hashSensitive("PYH-ADMIN-2569"));
+    }
+
+    if (isValid) {
         isRegistryAdmin = true;
         showToast("เข้าสู่โหมดแอดมินสำเร็จ (แสดงข้อมูลทั้งหมด)", "success");
         updateAdminBadge();
