@@ -269,10 +269,10 @@
                             placeholder="พิมพ์เลขที่รับรอง (เช่น PYH-RMC-2569-...) หรือชื่อ-นามสกุล เพื่อตรวจสอบ..."
                             class="w-full border border-slate-300 rounded-xl pl-4 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
                     </div>
-                    <button onclick="exportRegistryCSV()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm shrink-0 flex items-center justify-center gap-1.5">
+                    <button id="admin-export-csv-btn" onclick="exportRegistryCSV()" class="hidden bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm shrink-0 flex items-center justify-center gap-1.5">
                         <span>📥</span> ส่งออกไฟล์ฐานข้อมูล (CSV / Excel)
                     </button>
-                    <label class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-300 cursor-pointer shrink-0 flex items-center justify-center gap-1.5" title="นำเข้าข้อมูล JSON สำรอง">
+                    <label id="admin-import-json-label" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-300 cursor-pointer shrink-0 flex items-center justify-center gap-1.5" title="นำเข้าข้อมูล JSON สำรอง">
                         <span>📤</span> กู้คืน/นำเข้าข้อมูล
                         <input type="file" accept=".json" onchange="importRegistryJSON(event)" class="hidden">
                     </label>
@@ -298,7 +298,7 @@
 
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-2">
                     <div>* ฐานข้อมูลจัดเก็บแบบถาวรในเบราว์เซอร์ (Local Database) และสามารถกดส่งออกไฟล์ CSV เพื่อรวบรวมส่งงานพัฒนาบุคลากร/งานคุณภาพ (HA)</div>
-                    <button onclick="exportRegistryJSON()" class="text-blue-700 hover:underline font-semibold">สำรองฐานข้อมูล (.JSON)</button>
+                    <button id="admin-export-json-btn" onclick="exportRegistryJSON()" class="hidden text-blue-700 hover:underline font-semibold">สำรองฐานข้อมูล (.JSON)</button>
                 </div>
             </div>
         </div>

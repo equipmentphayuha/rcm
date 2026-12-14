@@ -56,6 +56,10 @@ function updateAdminBadge() {
         btn.textContent = "🔒 เฉพาะของฉัน (เข้าสู่โหมดแอดมิน)";
         btn.className = "text-[11px] px-2.5 py-1 rounded-full font-semibold bg-white/10 text-blue-100 border border-white/20 hover:bg-white/20 transition";
     }
+    ["admin-export-csv-btn", "admin-import-json-label", "admin-export-json-btn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", !isRegistryAdmin);
+    });
 }
 
 function openCertFromRecord(record) {
@@ -173,6 +177,7 @@ function viewCertById(certId) {
 }
 
 function exportRegistryCSV() {
+    if (!isRegistryAdmin) { showToast("เฉพาะแอดมินเท่านั้น", "error"); return; }
     const db = getCertDatabase();
     if (db.length === 0) {
         showToast("ยังไม่มีข้อมูลในฐานข้อมูลสำหรับส่งออกครับ", "info");
@@ -200,6 +205,7 @@ function exportRegistryCSV() {
 }
 
 function exportRegistryJSON() {
+    if (!isRegistryAdmin) { showToast("เฉพาะแอดมินเท่านั้น", "error"); return; }
     const db = getCertDatabase();
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -211,6 +217,7 @@ function exportRegistryJSON() {
 }
 
 function importRegistryJSON(event) {
+    if (!isRegistryAdmin) { showToast("เฉพาะแอดมินเท่านั้น", "error"); return; }
     const file = event.target.files[0];
     if (!file) return;
     const reader = new FileReader();
