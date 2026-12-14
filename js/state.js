@@ -80,6 +80,7 @@ function registerCertificateInDB(name, dept, score, total) {
     const record = {
         certId,
         verifyHash,
+        nationalId: state.learnerCid || "",
         name: name || "เจ้าหน้าที่โรงพยาบาลพยุหะคีรี",
         dept: dept || "ไม่ระบุหน่วยงาน",
         score,

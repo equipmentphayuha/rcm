@@ -1,3 +1,38 @@
+let isRegistryAdmin = false;
+const ADMIN_PASSCODE = "PYH-ADMIN-2569";
+
+function toggleRegistryAdmin() {
+    if (isRegistryAdmin) {
+        isRegistryAdmin = false;
+        showToast("ออกจากโหมดแอดมินแล้ว (แสดงเฉพาะเกียรติบัตรของคุณ)", "info");
+        updateAdminBadge();
+        renderRegistryTable();
+        return;
+    }
+    const code = prompt("กรุณากรอกรหัสผ่านแอดมินเพื่อดูทะเบียนเกียรติบัตรทั้งหมด:");
+    if (code === null) return;
+    if (code.trim() === ADMIN_PASSCODE) {
+        isRegistryAdmin = true;
+        showToast("เข้าสู่โหมดแอดมินสำเร็จ (แสดงข้อมูลทั้งหมด)", "success");
+        updateAdminBadge();
+        renderRegistryTable();
+    } else {
+        showToast("รหัสผ่านแอดมินไม่ถูกต้อง", "error");
+    }
+}
+
+function updateAdminBadge() {
+    const btn = document.getElementById("registry-admin-btn");
+    if (!btn) return;
+    if (isRegistryAdmin) {
+        btn.textContent = "🔓 โหมดแอดมิน (ดูทั้งหมด)";
+        btn.className = "text-[11px] px-2.5 py-1 rounded-full font-bold bg-rose-500/20 text-rose-200 border border-rose-400/40 hover:bg-rose-500/30 transition";
+    } else {
+        btn.textContent = "🔒 เฉพาะของฉัน (เข้าสู่โหมดแอดมิน)";
+        btn.className = "text-[11px] px-2.5 py-1 rounded-full font-semibold bg-white/10 text-blue-100 border border-white/20 hover:bg-white/20 transition";
+    }
+}
+
 function openCertFromRecord(record) {
     if (!record) return;
     document.getElementById("cert-id").textContent = record.certId;
@@ -24,6 +59,7 @@ function openRegistryModal() {
     document.getElementById("registry-search").value = "";
     document.getElementById("verify-status-box").classList.add("hidden");
     updateFirebaseStatusBadge();
+    updateAdminBadge();
     renderRegistryTable();
     const modal = document.getElementById("registry-modal");
     modal.classList.remove("hidden");
@@ -38,7 +74,10 @@ function closeRegistryModal() {
 }
 
 function renderRegistryTable() {
-    const db = getCertDatabase();
+    const allDb = getCertDatabase();
+    const db = isRegistryAdmin
+        ? allDb
+        : allDb.filter(r => (state.learnerCid && r.nationalId === state.learnerCid) || (!r.nationalId && state.learnerName && r.name === state.learnerName));
     const query = document.getElementById("registry-search").value.trim().toLowerCase();
     const tbody = document.getElementById("registry-tbody");
     const statusBox = document.getElementById("verify-status-box");
@@ -98,10 +137,14 @@ function renderRegistryTable() {
 function viewCertById(certId) {
     const db = getCertDatabase();
     const rec = db.find(r => r.certId === certId);
-    if (rec) {
-        closeRegistryModal();
-        openCertFromRecord(rec);
+    if (!rec) return;
+    const isOwner = (state.learnerCid && rec.nationalId === state.learnerCid) || (!rec.nationalId && state.learnerName && rec.name === state.learnerName);
+    if (!isRegistryAdmin && !isOwner) {
+        showToast("คุณสามารถดูได้เฉพาะเกียรติบัตรของตนเองเท่านั้น", "error");
+        return;
     }
+    closeRegistryModal();
+    openCertFromRecord(rec);
 }
 
 function exportRegistryCSV() {
