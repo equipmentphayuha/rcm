@@ -1,3 +1,22 @@
+const GAS_GRADING_URL = "https://script.google.com/macros/s/AKfycbwBm0Uraemy2--uLLJg9mRG52alTzd16_99UcVvIr7jNMj83unB4NHWEXyMjB_wG2E/exec";
+let isSubmittingQuiz = false;
+
+async function gradeViaGAS(payload) {
+    if (!GAS_GRADING_URL) return null;
+    try {
+        const res = await fetch(GAS_GRADING_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        return data && data.ok ? data : null;
+    } catch (err) {
+        console.warn("GAS grading fallback to local:", err);
+        return null;
+    }
+}
+
 function isModuleUnlocked(modId) {
     if (modId === 1) return true;
     return state.passedModules.includes(modId - 1);
@@ -65,10 +84,12 @@ function goToModuleQuiz() {
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function submitModuleQuiz(modId) {
+async function submitModuleQuiz(modId) {
+    if (isSubmittingQuiz) return;
     const quizSet = state.currentQuizSet;
     let correctCount = 0;
-    const wrongDetails = [];
+    let wrongDetails = [];
+    const answers = [];
 
     for (let i = 0; i < quizSet.length; i++) {
         const selected = document.querySelector(`input[name="mod_q_${i}"]:checked`);
@@ -77,13 +98,35 @@ function submitModuleQuiz(modId) {
             return;
         }
         const optIdx = parseInt(selected.value, 10);
-        if (quizSet[i].options[optIdx].isCorrect) {
-            correctCount++;
-        } else {
-            const correctOpt = quizSet[i].options.find(o => o.isCorrect);
-            wrongDetails.push(`• ข้อที่ ${i + 1}: คำตอบที่ถูกต้องคือ "${correctOpt ? correctOpt.text : "-"}"`);
+        const chosenOpt = quizSet[i].options[optIdx];
+        answers.push({ prompt: quizSet[i].q, selectedText: chosenOpt.text });
+    }
+
+    const submitBtn = document.querySelector('button[onclick*="submitModuleQuiz"]');
+    const origText = submitBtn ? submitBtn.textContent : "";
+    isSubmittingQuiz = true;
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "⏳ กำลังตรวจคำตอบ...";
+    }
+
+    let remote = null;
+    try {
+        remote = await gradeViaGAS({ type: "module", moduleId: modId, answers });
+    } finally {
+        isSubmittingQuiz = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = origText;
         }
     }
+
+    if (!remote) {
+        showToast("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ตรวจข้อสอบได้ กรุณากดส่งคำตอบใหม่อีกครั้ง", "error");
+        return;
+    }
+    correctCount = remote.score;
+    wrongDetails = remote.wrongDetails || [];
 
     if (correctCount === quizSet.length) {
         if (!state.passedModules.includes(modId)) {
@@ -120,7 +163,8 @@ function submitModuleQuiz(modId) {
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function submitFinalExam() {
+async function submitFinalExam() {
+    if (isSubmittingQuiz) return;
     const nameInput = document.getElementById("learner-name").value.trim();
     const deptInput = document.getElementById("learner-dept").value.trim();
     if (!nameInput) {
@@ -131,6 +175,7 @@ function submitFinalExam() {
 
     const examSet = state.currentExamSet;
     let score = 0;
+    const answers = [];
 
     for (let i = 0; i < examSet.length; i++) {
         const checked = document.querySelector(`input[name="exam_${i}"]:checked`);
@@ -139,10 +184,33 @@ function submitFinalExam() {
             return;
         }
         const optIdx = parseInt(checked.value, 10);
-        if (examSet[i].options[optIdx].isCorrect) {
-            score++;
+        answers.push({ prompt: examSet[i].q, selectedText: examSet[i].options[optIdx].text });
+    }
+
+    const submitBtn = document.querySelector('button[onclick*="submitFinalExam"]');
+    const origText = submitBtn ? submitBtn.textContent : "";
+    isSubmittingQuiz = true;
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "⏳ กำลังตรวจคำตอบ...";
+    }
+
+    let remote = null;
+    try {
+        remote = await gradeViaGAS({ type: "final", answers });
+    } finally {
+        isSubmittingQuiz = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = origText;
         }
     }
+
+    if (!remote) {
+        showToast("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ตรวจข้อสอบได้ กรุณากดส่งคำตอบใหม่อีกครั้ง", "error");
+        return;
+    }
+    score = remote.score;
 
     state.examScore = score;
 

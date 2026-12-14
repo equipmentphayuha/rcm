@@ -33,7 +33,16 @@ function updateFirebaseStatusBadge() {
 async function syncCertificatesFromFirebase() {
     if (!isFirebaseConnected || !dbFirestore) return;
     try {
-        const snapshot = await dbFirestore.collection("certificates").orderBy("isoDate", "desc").get();
+        const isAdmin = typeof isRegistryAdmin !== "undefined" && isRegistryAdmin;
+        let queryRef;
+        if (isAdmin) {
+            queryRef = dbFirestore.collection("certificates").orderBy("isoDate", "desc");
+        } else if (state && state.learnerCid) {
+            queryRef = dbFirestore.collection("certificates").where("nationalId", "==", state.learnerCid);
+        } else {
+            return;
+        }
+        const snapshot = await queryRef.get();
         const remoteRecords = [];
         snapshot.forEach(doc => remoteRecords.push(doc.data()));
         if (remoteRecords.length > 0) {

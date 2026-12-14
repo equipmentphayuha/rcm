@@ -25,10 +25,6 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
-                <button onclick="openRegistryModal()" class="text-xs bg-teal-600 hover:bg-teal-500 text-white font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1.5 border border-teal-400/40">
-                    <span>🔍</span> ตรวจสอบทะเบียนเกียรติบัตร
-                </button>
-                <div class="h-6 w-px bg-white/20 hidden sm:block"></div>
                 <div class="text-right">
                     <div class="text-[11px] text-blue-200">ความคืบหน้าการเรียน</div>
                     <div class="font-bold text-xs md:text-sm" id="progress-text">ผ่านแล้ว 0 / 5 บทเรียน</div>
@@ -55,14 +51,15 @@
                     <button onclick="logoutLearner()" class="text-[11px] text-rose-600 hover:text-rose-800 font-bold underline">ออกจากระบบ</button>
                 </div>
                 <div class="space-y-2">
-                    <input type="text" id="learner-name" placeholder="ชื่อ-นามสกุล (เช่น นางสาวสมใจ รักดี)" 
-                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        onchange="saveLearnerProfile()">
-                    <input type="text" id="learner-dept" placeholder="หน่วยงาน/หอผู้ป่วย/คลินิก (เช่น IPD ชาย / ER / OPD)" 
-                        class="w-full text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        onchange="saveLearnerProfile()">
+                    <input type="text" id="learner-name" readonly placeholder="ชื่อ-นามสกุล (เช่น นางสาวสมใจ รักดี)" 
+                        class="w-full text-sm border border-slate-200 bg-slate-100 text-slate-600 rounded-lg px-3 py-2 cursor-not-allowed focus:outline-none">
+                    <input type="text" id="learner-dept" readonly placeholder="หน่วยงาน/หอผู้ป่วย/คลินิก (เช่น IPD ชาย / ER / OPD)" 
+                        class="w-full text-sm border border-slate-200 bg-slate-100 text-slate-600 rounded-lg px-3 py-2 cursor-not-allowed focus:outline-none">
                     <div id="learner-id-badge" class="text-[11px] text-slate-500 font-mono pt-0.5 hidden"></div>
                 </div>
+                <button onclick="openRegistryModal()" class="mt-3 w-full text-xs bg-teal-600 hover:bg-teal-700 text-white font-bold px-3.5 py-2.5 rounded-lg shadow-sm transition flex items-center justify-center gap-1.5">
+                    <span>🔍</span> ตรวจสอบทะเบียนเกียรติบัตร
+                </button>
             </div>
 
             <!-- Curriculum List -->
@@ -244,6 +241,9 @@
                     ปิดหน้าต่าง
                 </button>
             </div>
+            <p class="no-print text-[11px] text-slate-500 mt-2">
+                💡 แนะนำ: หากเปิดผ่านมือถือ กรุณาเลือก <strong>"บันทึกเป็น PDF (แนวนอน A4)"</strong> หรือเปิดพิมพ์ผ่านคอมพิวเตอร์เพื่อให้ขนาดพอดีหน้ากระดาษ
+            </p>
         </div>
     </div>
 
@@ -269,6 +269,9 @@
                             placeholder="พิมพ์เลขที่รับรอง (เช่น PYH-RMC-2569-...) หรือชื่อ-นามสกุล เพื่อตรวจสอบ..."
                             class="w-full border border-slate-300 rounded-xl pl-4 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
                     </div>
+                    <button id="admin-reset-phone-btn" onclick="adminResetLearnerPhone()" class="hidden bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm shrink-0 flex items-center justify-center gap-1.5">
+                        <span>🔑</span> รีเซ็ตเบอร์โทรผู้เรียน
+                    </button>
                     <button id="admin-export-csv-btn" onclick="exportRegistryCSV()" class="hidden bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm shrink-0 flex items-center justify-center gap-1.5">
                         <span>📥</span> ส่งออกไฟล์ฐานข้อมูล (CSV / Excel)
                     </button>
@@ -297,7 +300,7 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-2">
-                    <div>* ฐานข้อมูลจัดเก็บแบบถาวรในเบราว์เซอร์ (Local Database) และสามารถกดส่งออกไฟล์ CSV เพื่อรวบรวมส่งงานพัฒนาบุคลากร/งานคุณภาพ (HA)</div>
+                    <div>* ฐานข้อมูลจัดเก็บแบบถาวร และสามารถกดส่งออกไฟล์ CSV เพื่อรวบรวมส่งงานพัฒนาบุคลากร/งานคุณภาพ (HA)</div>
                     <button id="admin-export-json-btn" onclick="exportRegistryJSON()" class="hidden text-blue-700 hover:underline font-semibold">สำรองฐานข้อมูล (.JSON)</button>
                 </div>
             </div>

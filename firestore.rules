@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ป้องกันไม่ให้ผู้ใช้งานแก้รหัสผ่านแอดมินผ่านหน้าเว็บ
+    match /settings/admin {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ข้อมูลผู้เรียน: อนุญาตให้อ่าน สร้าง และอัปเดตความคืบหน้าได้ แต่ห้ามลบ
+    match /learners/{cid} {
+      allow read, create, update: if true;
+      allow delete: if false;
+    }
+
+    // ทะเบียนเกียรติบัตร: อนุญาตให้อ่านและบันทึกใบใหม่ได้ แต่ห้ามแก้ไขหรือลบย้อนหลัง
+    match /certificates/{certId} {
+      allow read, create: if true;
+      allow update, delete: if false;
+    }
+  }
+}

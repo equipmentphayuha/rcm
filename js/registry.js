@@ -41,6 +41,7 @@ async function toggleRegistryAdmin() {
         showToast("เข้าสู่โหมดแอดมินสำเร็จ (แสดงข้อมูลทั้งหมด)", "success");
         updateAdminBadge();
         renderRegistryTable();
+        syncCertificatesFromFirebase();
     } else {
         showToast("รหัสผ่านแอดมินไม่ถูกต้อง", "error");
     }
@@ -56,7 +57,7 @@ function updateAdminBadge() {
         btn.textContent = "🔒 เฉพาะของฉัน (เข้าสู่โหมดแอดมิน)";
         btn.className = "text-[11px] px-2.5 py-1 rounded-full font-semibold bg-white/10 text-blue-100 border border-white/20 hover:bg-white/20 transition";
     }
-    ["admin-export-csv-btn", "admin-import-json-label", "admin-export-json-btn"].forEach(id => {
+    ["admin-reset-phone-btn", "admin-export-csv-btn", "admin-import-json-label", "admin-export-json-btn"].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle("hidden", !isRegistryAdmin);
     });
@@ -174,6 +175,46 @@ function viewCertById(certId) {
     }
     closeRegistryModal();
     openCertFromRecord(rec);
+}
+
+async function adminResetLearnerPhone() {
+    if (!isRegistryAdmin) { showToast("เฉพาะแอดมินเท่านั้น", "error"); return; }
+    if (!isFirebaseConnected || !dbFirestore) {
+        showToast("ไม่สามารถเชื่อมต่อ Firebase ได้ในขณะนี้", "error");
+        return;
+    }
+    const cid = prompt("กรอกเลขบัตรประชาชน 13 หลัก ของผู้เรียนที่ต้องการรีเซ็ตเบอร์โทร:");
+    if (cid === null) return;
+    const cleanCid = cid.trim();
+    if (!/^\d{13}$/.test(cleanCid)) {
+        showToast("เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก", "warning");
+        return;
+    }
+    try {
+        const docRef = dbFirestore.collection("learners").doc(cleanCid);
+        const doc = await docRef.get();
+        if (!doc.exists) {
+            showToast("ไม่พบข้อมูลผู้เรียนเลขบัตรนี้ในระบบ", "error");
+            return;
+        }
+        const learner = doc.data();
+        const newPhone = prompt(`พบข้อมูล: ${learner.name || cleanCid}\nกรอกเบอร์โทรศัพท์ใหม่ (9-10 หลัก):`);
+        if (newPhone === null) return;
+        const cleanPhone = newPhone.trim();
+        if (!/^\d{9,10}$/.test(cleanPhone)) {
+            showToast("เบอร์โทรศัพท์ต้องเป็นตัวเลข 9-10 หลัก", "warning");
+            return;
+        }
+        const phoneHash = await hashSensitive(cleanPhone);
+        await docRef.update({
+            phoneHash,
+            updatedAt: new Date().toISOString()
+        });
+        showToast(`รีเซ็ตเบอร์โทรศัพท์ของ ${learner.name || cleanCid} เรียบร้อยแล้ว`, "success");
+    } catch (err) {
+        console.error(err);
+        showToast("เกิดข้อผิดพลาดในการรีเซ็ตเบอร์โทร", "error");
+    }
 }
 
 function exportRegistryCSV() {

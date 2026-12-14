@@ -56,8 +56,8 @@ function renderSidebar() {
         <button onclick="startFinalExam()" 
             class="w-full text-left px-4 py-4 transition flex items-center justify-between gap-2 bg-gradient-to-r ${examUnlocked ? 'from-teal-50 to-blue-50 hover:from-teal-100 hover:to-blue-100' : 'from-slate-100 to-slate-100 opacity-60 cursor-not-allowed'} ${examActive ? 'border-l-4 border-teal-700' : ''}">
             <div>
-                <div class="text-sm font-extrabold text-teal-950">🏆 ข้อสอบประมวลความรู้ (สุ่ม 15 จาก 50 ข้อ)</div>
-                <div class="text-[11px] text-slate-600">คลังโจทย์ใหม่แยกชุด 100% • เกณฑ์ผ่าน 12/15 คะแนน</div>
+                <div class="text-sm font-extrabold text-teal-950">🏆 ข้อสอบประมวลความรู้ (จำนวน 15 ข้อ)</div>
+                <div class="text-[11px] text-slate-600">เกณฑ์ผ่าน 12/15 คะแนน</div>
             </div>
             <div class="shrink-0">
                 ${state.examScore >= 12 ? `<span class="text-xs font-bold text-teal-800 bg-white px-2.5 py-1 rounded shadow-sm border">ผ่าน (${state.examScore}/15)</span>` : examUnlocked ? `<span class="text-xs font-bold text-teal-800">เข้าสอบ ➔</span>` : `<span class="text-xs text-slate-400">🔒 เรียนให้ครบ 5 บท</span>`}
