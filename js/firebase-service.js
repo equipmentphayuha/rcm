@@ -64,12 +64,16 @@ function switchAuthTab(tab) {
 }
 
 function openAuthGate() {
+    const main = document.querySelector("main");
+    if (main) main.classList.add("hidden");
     const modal = document.getElementById("auth-gate-modal");
     modal.classList.remove("hidden");
     modal.classList.add("flex");
 }
 
 function closeAuthGate() {
+    const main = document.querySelector("main");
+    if (main) main.classList.remove("hidden");
     const modal = document.getElementById("auth-gate-modal");
     modal.classList.add("hidden");
     modal.classList.remove("flex");
