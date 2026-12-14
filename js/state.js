@@ -65,14 +65,14 @@ function registerCertificateInDB(name, dept, score, total) {
         return m ? Math.max(max, parseInt(m[1], 10)) : max;
     }, 0);
     const nextSeq = (maxSeq + 1).toString().padStart(4, "0");
-    const thaiYear = today.getFullYear() + 543;
+    const fiscalYear = today.getMonth() >= 9 ? today.getFullYear() + 544 : today.getFullYear() + 543;
 
     let certId = "";
     do {
         const randSuffix = (typeof crypto !== "undefined" && crypto.randomUUID)
             ? crypto.randomUUID().slice(0, 4).toUpperCase()
             : Math.random().toString(36).substring(2, 6).toUpperCase();
-        certId = `PYH-RMC-${thaiYear}-${nextSeq}-${randSuffix}`;
+        certId = `PYH-RMC-${fiscalYear}-${nextSeq}-${randSuffix}`;
     } while (existingIds.has(certId));
 
     const verifyHash = generateVerifyHash(certId, name, score);

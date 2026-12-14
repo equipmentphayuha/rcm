@@ -1,5 +1,21 @@
+// =========================================================================
+// Firebase: Firestore + Authentication (Email/Password)
+// - ผู้เรียนใช้บัญชี {เลขบัตรประชาชน}@pyhrmc.com และรหัสผ่าน = เบอร์โทรศัพท์
+// - แอดมินใช้บัญชี admin@pyhrmc.com (ล็อกอินผ่าน Firebase App แยก ไม่กระทบผู้เรียน)
+// - สิทธิ์การอ่าน/เขียนจริงถูกบังคับด้วย firestore.rules
+// =========================================================================
+const AUTH_EMAIL_DOMAIN = "pyhrmc.com";
+const ADMIN_EMAIL = `admin@${AUTH_EMAIL_DOMAIN}`;
+
 let dbFirestore = null;
+let authFirebase = null;
 let isFirebaseConnected = false;
+let adminApp = null;
+let adminDb = null;
+
+function cidToEmail(cid) {
+    return `${cid}@${AUTH_EMAIL_DOMAIN}`;
+}
 
 function initFirebase() {
     try {
@@ -9,6 +25,7 @@ function initFirebase() {
                 firebase.initializeApp(cfg);
             }
             dbFirestore = firebase.firestore();
+            authFirebase = firebase.auth();
             isFirebaseConnected = true;
         }
     } catch (e) {
@@ -17,6 +34,19 @@ function initFirebase() {
     }
 }
 initFirebase();
+
+// ตรวจสถานะการล็อกอินเมื่อโหลดหน้า: ถ้า session หมดอายุหรือไม่ตรงกับผู้เรียนในเครื่อง ให้เข้าสู่ระบบใหม่
+if (authFirebase) {
+    authFirebase.onAuthStateChanged(user => {
+        if (typeof state === "undefined" || !state.learnerCid) return;
+        if (!user || user.email !== cidToEmail(state.learnerCid)) {
+            if (user) authFirebase.signOut();
+            clearLearnerSession();
+            openAuthGate();
+            showToast("กรุณาเข้าสู่ระบบอีกครั้งเพื่อยืนยันตัวตน", "info");
+        }
+    });
+}
 
 function updateFirebaseStatusBadge() {
     const el = document.getElementById("firebase-status-badge");
@@ -33,11 +63,11 @@ function updateFirebaseStatusBadge() {
 async function syncCertificatesFromFirebase() {
     if (!isFirebaseConnected || !dbFirestore) return;
     try {
-        const isAdmin = typeof isRegistryAdmin !== "undefined" && isRegistryAdmin;
+        const isAdmin = typeof isRegistryAdmin !== "undefined" && isRegistryAdmin && adminDb;
         let queryRef;
         if (isAdmin) {
-            queryRef = dbFirestore.collection("certificates").orderBy("isoDate", "desc");
-        } else if (state && state.learnerCid) {
+            queryRef = adminDb.collection("certificates").orderBy("isoDate", "desc");
+        } else if (state && state.learnerCid && authFirebase && authFirebase.currentUser) {
             queryRef = dbFirestore.collection("certificates").where("nationalId", "==", state.learnerCid);
         } else {
             return;
@@ -59,7 +89,24 @@ async function syncCertificatesFromFirebase() {
     }
 }
 
+// ---------------- Admin (Firebase App แยก) ----------------
+async function adminSignIn(password) {
+    if (!isFirebaseConnected) throw new Error("Firebase not connected");
+    if (!adminApp) {
+        adminApp = firebase.initializeApp(window.FIREBASE_CONFIG, "admin");
+        adminDb = adminApp.firestore();
+        await adminApp.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+    }
+    await adminApp.auth().signInWithEmailAndPassword(ADMIN_EMAIL, password);
+}
 
+async function adminSignOut() {
+    if (adminApp) {
+        try { await adminApp.auth().signOut(); } catch (e) {}
+    }
+}
+
+// ---------------- UI helpers ----------------
 function switchAuthTab(tab) {
     const isReg = tab === "register";
     document.getElementById("auth-register-form").classList.toggle("hidden", !isReg);
@@ -113,6 +160,55 @@ async function hashSensitive(text) {
     return "H-" + Math.abs(h).toString(16).padStart(8, "0");
 }
 
+function applyLearnerData(cid, data) {
+    state.learnerName = data.name || "";
+    state.learnerDept = data.dept || "";
+    state.learnerCid = cid;
+    state.passedModules = Array.isArray(data.passedModules) ? data.passedModules : [];
+    state.activeModuleId = data.activeModuleId || 1;
+    state.examScore = data.examScore ?? null;
+    state.latestCertRecord = data.latestCertRecord || null;
+    state.viewMode = "lesson";
+    document.getElementById("learner-name").value = state.learnerName;
+    document.getElementById("learner-dept").value = state.learnerDept;
+    saveState();
+    updateLearnerIdBadge();
+    closeAuthGate();
+    renderAll();
+}
+
+function clearLearnerSession() {
+    localStorage.removeItem("rmc_plus_staff_elearning_v6");
+    state.learnerName = "";
+    state.learnerDept = "";
+    state.learnerCid = "";
+    state.learnerPhone = "";
+    state.passedModules = [];
+    state.activeModuleId = 1;
+    state.viewMode = "lesson";
+    state.examScore = null;
+    state.latestCertRecord = null;
+    document.getElementById("learner-name").value = "";
+    document.getElementById("learner-dept").value = "";
+    updateLearnerIdBadge();
+    renderAll();
+}
+
+function isBadCredential(err) {
+    const code = err && err.code;
+    return code === "auth/invalid-credential" || code === "auth/wrong-password" ||
+        code === "auth/user-not-found" || code === "auth/invalid-login-credentials";
+}
+
+function authErrorMessage(err) {
+    const code = err && err.code;
+    if (code === "auth/too-many-requests") return "ลองผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่";
+    if (code === "auth/network-request-failed") return "ไม่สามารถเชื่อมต่ออินเทอร์เน็ตได้ กรุณาลองใหม่";
+    if (code === "auth/operation-not-allowed") return "ยังไม่ได้เปิดใช้งาน Email/Password ใน Firebase Authentication";
+    return "เกิดข้อผิดพลาดในการเชื่อมต่อ Firebase กรุณาลองใหม่";
+}
+
+// ---------------- Register / Login ----------------
 async function handleRegister(e) {
     e.preventDefault();
     const name = document.getElementById("reg-name").value.trim();
@@ -128,54 +224,59 @@ async function handleRegister(e) {
         showToast("กรุณากรอกเบอร์โทรศัพท์เป็นตัวเลข 9-10 หลัก", "warning");
         return;
     }
+    if (!isFirebaseConnected || !authFirebase) {
+        showToast("ไม่สามารถเชื่อมต่อ Firebase ได้ในขณะนี้", "error");
+        return;
+    }
 
     const btn = document.getElementById("reg-submit-btn");
     btn.disabled = true;
     btn.textContent = "กำลังตรวจสอบข้อมูล...";
 
     try {
-        if (isFirebaseConnected && dbFirestore) {
-            const doc = await dbFirestore.collection("learners").doc(cid).get();
-            if (doc.exists) {
-                showToast("พบเลขบัตรประชาชนนี้ในระบบแล้ว กรุณาเข้าสู่ระบบด้วยเลขบัตรและเบอร์โทร", "info");
+        const email = cidToEmail(cid);
+        try {
+            await authFirebase.createUserWithEmailAndPassword(email, phone);
+        } catch (err) {
+            if (err.code !== "auth/email-already-in-use") throw err;
+            // มีบัญชีอยู่แล้ว: ลองเข้าสู่ระบบด้วยเบอร์ที่กรอก (กรณีผู้เรียนกดลงทะเบียนซ้ำด้วยข้อมูลเดิม)
+            try {
+                await authFirebase.signInWithEmailAndPassword(email, phone);
+            } catch (signInErr) {
+                if (!isBadCredential(signInErr)) throw signInErr;
+                showToast("เลขบัตรประชาชนนี้ลงทะเบียนแล้ว กรุณาเข้าสู่ระบบด้วยเลขบัตรและเบอร์โทร", "info");
                 switchAuthTab("login");
                 document.getElementById("login-cid").value = cid;
                 document.getElementById("login-phone").focus();
                 return;
             }
-            const phoneHash = await hashSensitive(phone);
-            const newLearner = {
-                name,
-                dept,
-                nationalId: cid,
-                phoneHash,
-                passedModules: [],
-                activeModuleId: 1,
-                examScore: null,
-                latestCertRecord: null,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
-            };
-            await dbFirestore.collection("learners").doc(cid).set(newLearner);
         }
 
-        state.learnerName = name;
-        state.learnerDept = dept;
-        state.learnerCid = cid;
-        state.passedModules = [];
-        state.activeModuleId = 1;
-        state.examScore = null;
-        state.latestCertRecord = null;
-        document.getElementById("learner-name").value = name;
-        document.getElementById("learner-dept").value = dept;
-        saveState();
-        updateLearnerIdBadge();
-        closeAuthGate();
-        renderAll();
+        const ref = dbFirestore.collection("learners").doc(cid);
+        const snap = await ref.get();
+        if (snap.exists) {
+            applyLearnerData(cid, snap.data());
+            showToast(`พบข้อมูลเดิมของคุณ ${state.learnerName} โหลดความคืบหน้าเรียบร้อยแล้ว`, "success");
+            return;
+        }
+
+        const newLearner = {
+            name,
+            dept,
+            nationalId: cid,
+            passedModules: [],
+            activeModuleId: 1,
+            examScore: null,
+            latestCertRecord: null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+        };
+        await ref.set(newLearner);
+        applyLearnerData(cid, newLearner);
         showToast("ลงทะเบียนสำเร็จ! ยินดีต้อนรับเข้าสู่บทเรียน", "success");
     } catch (err) {
         console.error(err);
-        showToast("เกิดข้อผิดพลาดในการเชื่อมต่อ Firebase กรุณาลองใหม่", "error");
+        showToast(authErrorMessage(err), "error");
     } finally {
         btn.disabled = false;
         btn.textContent = "ตรวจสอบข้อมูลและเข้าสู่บทเรียน";
@@ -191,72 +292,50 @@ async function handleLogin(e) {
         showToast("กรุณากรอกเลขบัตรประชาชน 13 หลัก", "warning");
         return;
     }
+    if (!isFirebaseConnected || !authFirebase) {
+        showToast("ไม่สามารถเชื่อมต่อ Firebase ได้ในขณะนี้", "error");
+        return;
+    }
 
     const btn = document.getElementById("login-submit-btn");
     btn.disabled = true;
     btn.textContent = "กำลังเข้าสู่ระบบ...";
 
     try {
-        if (!isFirebaseConnected || !dbFirestore) {
-            showToast("ไม่สามารถเชื่อมต่อ Firebase ได้ในขณะนี้", "error");
-            return;
-        }
-        const doc = await dbFirestore.collection("learners").doc(cid).get();
-        if (!doc.exists) {
-            showToast("ไม่พบเลขบัตรประชาชนนี้ในระบบ กรุณาลงทะเบียนใหม่", "warning");
-            switchAuthTab("register");
-            document.getElementById("reg-cid").value = cid;
-            return;
-        }
-        const data = doc.data();
-        const phoneHash = await hashSensitive(phone);
-        const isMatch = data.phoneHash
-            ? data.phoneHash === phoneHash
-            : String(data.phone) === String(phone);
-        if (!isMatch) {
-            showToast("เบอร์โทรศัพท์ (รหัสผ่าน) ไม่ถูกต้อง", "error");
+        try {
+            await authFirebase.signInWithEmailAndPassword(cidToEmail(cid), phone);
+        } catch (err) {
+            if (!isBadCredential(err)) throw err;
+            showToast("เลขบัตรหรือเบอร์โทรไม่ถูกต้อง (หากลงทะเบียนก่อนอัปเดตระบบ กรุณากด \"ลงทะเบียนใหม่\" ด้วยข้อมูลเดิม ความคืบหน้าจะยังอยู่)", "error");
             return;
         }
 
-        state.learnerName = data.name || "";
-        state.learnerDept = data.dept || "";
-        state.learnerCid = cid;
-        state.passedModules = Array.isArray(data.passedModules) ? data.passedModules : [];
-        state.activeModuleId = data.activeModuleId || 1;
-        state.examScore = data.examScore ?? null;
-        state.latestCertRecord = data.latestCertRecord || null;
-        state.viewMode = "lesson";
-        document.getElementById("learner-name").value = state.learnerName;
-        document.getElementById("learner-dept").value = state.learnerDept;
-        saveState();
-        updateLearnerIdBadge();
-        closeAuthGate();
-        renderAll();
+        const snap = await dbFirestore.collection("learners").doc(cid).get();
+        if (!snap.exists) {
+            showToast("ยังไม่พบข้อมูลผู้เรียน กรุณากรอกชื่อและกลุ่มงานในหน้าลงทะเบียน", "warning");
+            switchAuthTab("register");
+            document.getElementById("reg-cid").value = cid;
+            document.getElementById("reg-phone").value = phone;
+            return;
+        }
+        applyLearnerData(cid, snap.data());
         showToast(`ยินดีต้อนรับกลับคุณ ${state.learnerName}`, "success");
     } catch (err) {
         console.error(err);
-        showToast("เกิดข้อผิดพลาดในการเข้าสู่ระบบ กรุณาลองใหม่", "error");
+        showToast(authErrorMessage(err), "error");
     } finally {
         btn.disabled = false;
         btn.textContent = "เข้าสู่ระบบและโหลดความคืบหน้า";
     }
 }
 
-function logoutLearner() {
+async function logoutLearner() {
     if (!confirm("ต้องการออกจากระบบเพื่อให้เจ้าหน้าที่ท่านอื่นเข้าสู่ระบบใช่หรือไม่?")) return;
-    localStorage.removeItem("rmc_plus_staff_elearning_v6");
-    state.learnerName = "";
-    state.learnerDept = "";
-    state.learnerCid = "";
-    state.learnerPhone = "";
-    state.passedModules = [];
-    state.activeModuleId = 1;
-    state.viewMode = "lesson";
-    state.examScore = null;
-    state.latestCertRecord = null;
-    document.getElementById("learner-name").value = "";
-    document.getElementById("learner-dept").value = "";
-    updateLearnerIdBadge();
-    renderAll();
+    if (typeof isRegistryAdmin !== "undefined") isRegistryAdmin = false;
+    await adminSignOut();
+    if (authFirebase) {
+        try { await authFirebase.signOut(); } catch (e) {}
+    }
+    clearLearnerSession();
     openAuthGate();
 }

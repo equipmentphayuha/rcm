@@ -3,6 +3,7 @@ let isRegistryAdmin = false;
 async function toggleRegistryAdmin() {
     if (isRegistryAdmin) {
         isRegistryAdmin = false;
+        await adminSignOut();
         showToast("ออกจากโหมดแอดมินแล้ว (แสดงเฉพาะเกียรติบัตรของคุณ)", "info");
         updateAdminBadge();
         renderRegistryTable();
@@ -11,29 +12,16 @@ async function toggleRegistryAdmin() {
     const code = prompt("กรุณากรอกรหัสผ่านแอดมินเพื่อดูทะเบียนเกียรติบัตรทั้งหมด:");
     if (code === null) return;
 
-    const enteredHash = await hashSensitive(code.trim());
     let isValid = false;
-
     try {
-        if (isFirebaseConnected && dbFirestore) {
-            const docRef = dbFirestore.collection("settings").doc("admin");
-            const doc = await docRef.get();
-            if (doc.exists && doc.data().passcodeHash) {
-                isValid = enteredHash === doc.data().passcodeHash;
-            } else {
-                const defaultHash = await hashSensitive("PYH-ADMIN-2569");
-                await docRef.set({
-                    passcodeHash: defaultHash,
-                    updatedAt: new Date().toISOString()
-                });
-                isValid = enteredHash === defaultHash;
-            }
-        } else {
-            isValid = enteredHash === (await hashSensitive("PYH-ADMIN-2569"));
-        }
+        await adminSignIn(code.trim());
+        isValid = true;
     } catch (err) {
-        console.warn("Admin verify error:", err);
-        isValid = enteredHash === (await hashSensitive("PYH-ADMIN-2569"));
+        console.warn("Admin sign-in failed:", err);
+        if (err && err.code === "auth/too-many-requests") {
+            showToast("ลองผิดหลายครั้งเกินไป กรุณารอสักครู่", "error");
+            return;
+        }
     }
 
     if (isValid) {
@@ -179,10 +167,6 @@ function viewCertById(certId) {
 
 async function adminResetLearnerPhone() {
     if (!isRegistryAdmin) { showToast("เฉพาะแอดมินเท่านั้น", "error"); return; }
-    if (!isFirebaseConnected || !dbFirestore) {
-        showToast("ไม่สามารถเชื่อมต่อ Firebase ได้ในขณะนี้", "error");
-        return;
-    }
     const cid = prompt("กรอกเลขบัตรประชาชน 13 หลัก ของผู้เรียนที่ต้องการรีเซ็ตเบอร์โทร:");
     if (cid === null) return;
     const cleanCid = cid.trim();
@@ -190,31 +174,13 @@ async function adminResetLearnerPhone() {
         showToast("เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก", "warning");
         return;
     }
-    try {
-        const docRef = dbFirestore.collection("learners").doc(cleanCid);
-        const doc = await docRef.get();
-        if (!doc.exists) {
-            showToast("ไม่พบข้อมูลผู้เรียนเลขบัตรนี้ในระบบ", "error");
-            return;
-        }
-        const learner = doc.data();
-        const newPhone = prompt(`พบข้อมูล: ${learner.name || cleanCid}\nกรอกเบอร์โทรศัพท์ใหม่ (9-10 หลัก):`);
-        if (newPhone === null) return;
-        const cleanPhone = newPhone.trim();
-        if (!/^\d{9,10}$/.test(cleanPhone)) {
-            showToast("เบอร์โทรศัพท์ต้องเป็นตัวเลข 9-10 หลัก", "warning");
-            return;
-        }
-        const phoneHash = await hashSensitive(cleanPhone);
-        await docRef.update({
-            phoneHash,
-            updatedAt: new Date().toISOString()
-        });
-        showToast(`รีเซ็ตเบอร์โทรศัพท์ของ ${learner.name || cleanCid} เรียบร้อยแล้ว`, "success");
-    } catch (err) {
-        console.error(err);
-        showToast("เกิดข้อผิดพลาดในการรีเซ็ตเบอร์โทร", "error");
-    }
+    // รหัสผ่าน Firebase Authentication ของผู้อื่นเปลี่ยนจากหน้าเว็บไม่ได้ (ต้องใช้สิทธิ์ระดับ Server)
+    // จึงให้แอดมินลบบัญชีใน Firebase Console แล้วให้ผู้เรียนลงทะเบียนใหม่ด้วยเบอร์ใหม่ (ความคืบหน้าเดิมยังอยู่)
+    const email = cidToEmail(cleanCid);
+    try { await navigator.clipboard.writeText(email); } catch (e) {}
+    const projectId = (window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId) || "";
+    window.open(`https://console.firebase.google.com/project/${projectId}/authentication/users`, "_blank");
+    showToast(`คัดลอก ${email} แล้ว: ค้นหาบัญชีนี้ใน Firebase Console > Authentication แล้วกด Delete account จากนั้นให้เจ้าหน้าที่กด "ลงทะเบียนใหม่" ด้วยเบอร์ใหม่ (ความคืบหน้าเดิมยังอยู่)`, "info");
 }
 
 function exportRegistryCSV() {

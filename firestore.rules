@@ -1,22 +1,38 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ป้องกันไม่ให้ผู้ใช้งานแก้รหัสผ่านแอดมินผ่านหน้าเว็บ
-    match /settings/admin {
-      allow read: if true;
-      allow write: if false;
+
+    function signedIn() {
+      return request.auth != null;
     }
 
-    // ข้อมูลผู้เรียน: อนุญาตให้อ่าน สร้าง และอัปเดตความคืบหน้าได้ แต่ห้ามลบ
+    // แอดมิน = บัญชี admin@pyhrmc.com ใน Firebase Authentication
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'admin@pyhrmc.com';
+    }
+
+    // เจ้าของข้อมูล = บัญชี {เลขบัตรประชาชน}@pyhrmc.com
+    function isOwnerCid(cid) {
+      return signedIn() && request.auth.token.email == (cid + '@pyhrmc.com');
+    }
+
+    // ข้อมูลผู้เรียน: อ่าน/เขียนได้เฉพาะเจ้าของ แอดมินอ่านและลบได้
     match /learners/{cid} {
-      allow read, create, update: if true;
-      allow delete: if false;
+      allow read: if isOwnerCid(cid) || isAdmin();
+      allow create, update: if isOwnerCid(cid) && request.resource.data.nationalId == cid;
+      allow delete: if isAdmin();
     }
 
-    // ทะเบียนเกียรติบัตร: อนุญาตให้อ่านและบันทึกใบใหม่ได้ แต่ห้ามแก้ไขหรือลบย้อนหลัง
+    // ทะเบียนเกียรติบัตร: เจ้าของอ่าน/สร้างของตนเองได้ แอดมินอ่านทั้งหมด และแก้/ลบได้ (เช่น เพิกถอน)
     match /certificates/{certId} {
-      allow read, create: if true;
-      allow update, delete: if false;
+      allow read: if isAdmin() || isOwnerCid(resource.data.nationalId);
+      allow create: if isOwnerCid(request.resource.data.nationalId);
+      allow update, delete: if isAdmin();
+    }
+
+    // ปิดทุกอย่างที่ไม่ได้ระบุไว้
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
